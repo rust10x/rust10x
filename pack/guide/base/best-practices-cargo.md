@@ -19,6 +19,10 @@ doctest = false
 unsafe_code = "forbid"
 # unused = { level = "allow", priority = -1 } # For exploratory dev.
 
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
 [profile.dev]
 debug = "line-tables-only"
 
@@ -37,7 +41,7 @@ derive_more = {version = "2", features = ["from", "display"] }
 ````
 
 - In the `dependencies` toml section, do not add empty line above or below `# -- ...` comment lines. 
-- The `profile.dev` are good default for compile optimization.
+- The `[profile.dev]` settings above are good defaults for compile optimization. They are intended for binary/cli/app crates: the app's own code keeps line tables so backtraces stay readable, while all dependency packages are built without debug info, which keeps debug builds fast and small.
 - Add the `[lib]` only if the crate is lib. 
 - When lib, add the `doctest = false` under the `[lib]`
 - By default, we will have the `lints.rust` section above, with the commented `unused` option that the user will toggle on and off during dev.
