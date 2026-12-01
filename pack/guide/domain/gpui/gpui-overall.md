@@ -4,7 +4,7 @@
 
 Use this guide when writing or reviewing Rust GPUI applications. It covers dependency compatibility, internal helpers, and how to structure rendered entities.
 
-For application views and components, initialize window-dependent state in a `new(window, cx)` constructor called from `open_window`. Keep `render()` focused on describing the UI, retain subscriptions on the owning view when callbacks are needed, and read entity state during rendering when all you need is to display its value. See [GPUI View and Component Best Practices](gpui-view.md) for these patterns, illustrated with an input from `gpui-component`.
+For application views and components, initialize window-dependent state in a `new(win, cx)` constructor called from `open_window`. Keep `render()` focused on describing the UI, retain subscriptions on the owning view when callbacks are needed, and read entity state during rendering when all you need is to display its value. See [GPUI View and Component Best Practices](gpui-view.md) for these patterns, illustrated with an input from `gpui-component`.
 
 ## Pin the GPUI pre-release crates together
 
@@ -92,7 +92,7 @@ pub fn pos_win(app: &App, size: Size<Pixels>) -> Bounds<Pixels> {
 
 Keep `main` as the entry point and have it call `app::run_app()`. Declare `mod app;`, `mod support;`, and `mod view;` at the crate root. Declare `root_view` inside `view`, then import its reexport as `crate::view::RootView` in `app.rs`. In `src/support/mod.rs`, declare `pub mod color;` and `pub mod win;` so sibling modules can use the helpers through `crate::support` without making them top-level modules.
 
-Name arguments and local variables of type `App`, `&App`, or `&mut App` `app`, not `ctx`. This applies to startup, window callbacks, and helpers like `pos_win`. Use `cx` for an entity's `Context<Self>` to distinguish entity-level work from application-level work.
+Name arguments and local variables of type `App`, `&App`, or `&mut App` `app`, not `ctx`. This applies to startup, window callbacks, and helpers like `pos_win`. Name `Window` arguments and local variables `win`, including borrowed windows. Use `_win` for unused arguments. Use `cx` for an entity's `Context<Self>` to distinguish entity-level work from application-level work.
 
 In `run_app`, calculate the initial bounds, then open the window and construct its root entity. If opening the window fails, report the error, quit, and return. After a successful open, call `app.activate(true)` to bring the app forward so the first click is not used just to activate it. Register `on_window_closed`, detach the subscription so it stays registered after startup returns, and quit only when `app.windows().is_empty()`. Closing one window should not quit an app that still has others open.
 
@@ -167,7 +167,7 @@ impl Status {
 }
 
 impl Render for Status {
-	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, _win: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
 		div()
 			// -- Layout
 			.flex()
@@ -217,7 +217,7 @@ div()
 	// -- Content
 	.child("Blue")
 	// -- Behavior
-	.on_click(cx.listener(|this, _event, _window, cx| {
+	.on_click(cx.listener(|this, _event, _win, cx| {
 		let id = ElementId::from("blue");
 		this.sel_id = (this.sel_id.as_ref() != Some(&id)).then_some(id);
 		cx.notify();

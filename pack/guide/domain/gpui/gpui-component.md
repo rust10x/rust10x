@@ -33,7 +33,7 @@ fn configure_components(app: &mut gpui::App) {
 }
 ```
 
-Call `configure_components(app)` once from `run_app`, before opening the window, in place of a separate `gpui_component::init(app)` call. For a plain GPUI window without `gpui_component::Root`, set the rem base with `window.set_rem_size(px(REM_BASE_SIZE))` in the window-opening callback instead.
+Call `configure_components(app)` once from `run_app`, before opening the window, in place of a separate `gpui_component::init(app)` call. For a plain GPUI window without `gpui_component::Root`, set the rem base with `win.set_rem_size(px(REM_BASE_SIZE))` in the window-opening callback instead.
 
 ## Wrap the application view only when using gpui-component
 
@@ -42,9 +42,9 @@ In plain GPUI, return the `RootView` entity directly from the `open_window` call
 Window-opening callback in `src/app.rs`:
 
 ```rust
-app.open_window(options, |window, app| {
-	let view = app.new(|cx| RootView::new(window, cx));
-	app.new(|cx| gpui_component::Root::new(view, window, cx))
+app.open_window(options, |win, app| {
+	let view = app.new(|cx| RootView::new(win, cx));
+	app.new(|cx| gpui_component::Root::new(view, win, cx))
 })
 ```
 

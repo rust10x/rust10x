@@ -4,7 +4,7 @@ Use this guide for application view and component patterns: initializing state, 
 
 ## Initialize window-dependent state before rendering
 
-Create component entities that need a `Window`, such as `InputState`, in the owning view's `new(window, cx)` constructor. Call the constructor from `app.open_window`, where both the window and the application context are available. Store required state as `Entity<InputState>` rather than using `Option` just because `Default` cannot initialize it.
+Create component entities that need a `Window`, such as `InputState`, in the owning view's `new(win, cx)` constructor. Call the constructor from `app.open_window`, where both the window and the application context are available. Store required state as `Entity<InputState>` rather than using `Option` just because `Default` cannot initialize it.
 
 Keep `render()` focused on reading state and describing the UI. Initializing entities or registering subscriptions in `render()` couples setup to redraws and can repeat that setup if the lazy state is reset.
 
@@ -19,14 +19,14 @@ pub struct RootView {
 }
 
 impl RootView {
-	pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-		let name_input = cx.new(|cx| InputState::new(window, cx).placeholder("Type your name"));
+	pub fn new(win: &mut Window, cx: &mut Context<Self>) -> Self {
+		let name_input = cx.new(|cx| InputState::new(win, cx).placeholder("Type your name"));
 		Self { name_input }
 	}
 }
 
 impl Render for RootView {
-	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, _win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let name = self.name_input.read(cx).value();
 
 		div()
@@ -40,8 +40,8 @@ impl Render for RootView {
 In plain GPUI, return the application view directly from the `open_window` callback in `src/app.rs`:
 
 ```rust
-let result = app.open_window(options, |window, app| {
-	app.new(|cx| RootView::new(window, cx))
+let result = app.open_window(options, |win, app| {
+	app.new(|cx| RootView::new(win, cx))
 });
 ```
 
