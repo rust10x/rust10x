@@ -123,6 +123,12 @@ pub use event_base::*;
 
 Keep `main.rs` minimal. Put its `Modules` region first, followed by the `use` declarations needed by `main`, then a small `main` function that delegates the heavy lifting to a submodule. Keep application logic and implementation details out of `main.rs`.
 
+### Visibility in binary crates
+
+Keep items private when no other module needs them. In a binary crate rooted at `main.rs`, plain `pub` is fine for items shared across modules. There is no need to mark each shared item `pub(crate)` because other crates cannot import the binary's modules as a library API.
+
+Apply this rule to the binary target, not the whole package. If the package also has a `lib.rs`, use `pub(crate)` for library items that need crate-wide visibility but must stay out of the library's public API.
+
 Neither `main.rs`, `lib.rs`, nor any `mod.rs` may contain inline tests. Use the external test-file pattern described in the Tests section, with only the conditional test-module declaration inside the `Modules` region.
 
 ## Macro Modules
@@ -153,7 +159,7 @@ Declare a support module privately:
 mod support;
 ```
 
-Items inside the support module can use `pub` or a narrower visibility where needed. Because the module itself is private, its public items remain limited by the visibility of the module path.
+In a binary crate, use `pub` for support items that other modules need and leave the rest private. In a library, choose visibility based on the intended API. A private module hides its path from external callers, but a public reexport can expose an item through another path.
 
 Place a support module at the crate root only when it is needed across the crate. Otherwise, place it at the narrowest module level shared by its consumers.
 

@@ -33,7 +33,7 @@ Treat `0.3.14` as a baseline, not a permanent version requirement. Upgrade the d
 
 - Keep app startup and window creation separate from entity rendering.
 
-- Put shared color and window helpers in `src/support/color.rs` and `src/support/win.rs`. Declare `mod support;` at the application crate root and use `pub(crate)` for the child modules and helper functions that other application modules need. Callers can import `crate::support::color::oklch` and `crate::support::win::pos_win` without exposing `color` or `win` as top-level modules.
+- Put shared color and window helpers in `src/support/color.rs` and `src/support/win.rs`. Declare `mod support;` at the binary's crate root. Use `pub` for child modules and helpers that other application modules need, and keep implementation details private. Callers can import `crate::support::color::oklch` and `crate::support::win::pos_win` without exposing `color` or `win` as top-level modules. A binary rooted at `main.rs` does not need `pub(crate)` on each shared item.
 
 - Follow the Rust10x module conventions: use `src/support/mod.rs` for module declarations and intentional reexports, not implementation code.
 
@@ -72,7 +72,7 @@ use gpui::{App, Bounds, Pixels, Size, point, px};
 const WINDOW_TOP_RIGHT_OFFSET_X: Pixels = px(32.);
 const WINDOW_TOP_RIGHT_OFFSET_Y: Pixels = px(128.);
 
-pub(crate) fn pos_win(app: &App, size: Size<Pixels>) -> Bounds<Pixels> {
+pub fn pos_win(app: &App, size: Size<Pixels>) -> Bounds<Pixels> {
 	let origin = app.primary_display().map_or_else(
 		|| point(WINDOW_TOP_RIGHT_OFFSET_X, WINDOW_TOP_RIGHT_OFFSET_Y),
 		|display| {
@@ -90,7 +90,7 @@ pub(crate) fn pos_win(app: &App, size: Size<Pixels>) -> Bounds<Pixels> {
 
 ## Structure app startup and window lifecycle
 
-Keep `main` as the entry point and have it call `app::run_app()`. Declare `mod app;`, `mod support;`, and `mod view;` at the crate root. Declare `root_view` inside `view`, then import its reexport as `crate::view::RootView` in `app.rs`. In `src/support/mod.rs`, declare `pub(crate) mod color;` and `pub(crate) mod win;` so sibling modules can use the helpers through `crate::support` without making them top-level modules.
+Keep `main` as the entry point and have it call `app::run_app()`. Declare `mod app;`, `mod support;`, and `mod view;` at the crate root. Declare `root_view` inside `view`, then import its reexport as `crate::view::RootView` in `app.rs`. In `src/support/mod.rs`, declare `pub mod color;` and `pub mod win;` so sibling modules can use the helpers through `crate::support` without making them top-level modules.
 
 Name arguments and local variables of type `App`, `&App`, or `&mut App` `app`, not `ctx`. This applies to startup, window callbacks, and helpers like `pos_win`. Use `cx` for an entity's `Context<Self>` to distinguish entity-level work from application-level work.
 
@@ -156,12 +156,12 @@ use gpui::{Context, IntoElement, ParentElement, Render, SharedString, Styled, Wi
 
 use crate::support::color::oklch;
 
-pub(crate) struct Status {
+pub struct Status {
 	text: SharedString,
 }
 
 impl Status {
-	pub(crate) fn new(text: impl Into<SharedString>) -> Self {
+	pub fn new(text: impl Into<SharedString>) -> Self {
 		Self { text: text.into() }
 	}
 }
