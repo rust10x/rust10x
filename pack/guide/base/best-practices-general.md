@@ -6,13 +6,19 @@ Always include this file, together with `best-practices-code-structure.md`, when
 
 ## Common Rules & Best Practices
 
+### File Paths
+
+Use the `simple-fs` crate for runtime filesystem path handling, including joining paths, resolving relative paths, and checking file or directory metadata. Convert to the path type required by a library at the call boundary. This rule does not apply to documentation links, compile-time paths such as `include_str!` arguments, or text that only looks like a path.
+
 ### Implementation Blocks by Category
 
 Organize methods into separate `impl` blocks according to their purpose when doing so keeps related APIs together and makes the public interface easier to scan and maintain. Common categories include constructors, consuming chainable setters such as `with_...`, `append_...`, and `extend_...`, and property setters such as `set_...` methods taking `&mut self`. Treat these as useful examples rather than rigid requirements, and choose groupings that fit the type and its API.
 
+- Give each `impl` block a concise documentation comment (`///`) immediately above it that describes the block's purpose. One word is enough when it is clear. When a type has multiple inherent `impl` blocks, use distinct labels such as `/// Constructors`, `/// Accessors`, and `/// Setters` to make their roles easy to scan.
+
 - Keep trait implementations, such as `From`, `Default`, and iterator implementations, in separate blocks from inherent methods.
 
-- Use meaningful code regions for larger code sections when they improve file organization. Splitting methods into separate `impl` blocks by category does not require a code region; use a concise documentation comment such as `/// Accessors` when a label helps explain the block.
+- Use meaningful code regions for larger code sections when they improve file organization. Splitting methods into separate `impl` blocks by category does not require a code region.
 
 - Never use `.unwrap()` or `.expect("...")` anywhere across the codebase, including production code, tests, and examples.
   - In tests and examples where standard boxed error types are used, propagate fallible expressions using the `?` operator and convert `Option` values using `.ok_or("reason...")?`.

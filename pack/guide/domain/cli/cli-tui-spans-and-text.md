@@ -320,6 +320,8 @@ Important width rules:
 
 `segment_line_path` divides a line into path and non-path segments.
 
+Segmentation only identifies path-like text. Resolve and check filesystem paths with `simple-fs` in the `OpenFile` action handler, not during rendering.
+
 Recognized path forms include:
 
 - Paths containing directory separators, such as `src/main.rs`.

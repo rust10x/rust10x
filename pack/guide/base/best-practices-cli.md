@@ -105,6 +105,8 @@ When the sub_command become substantial, more than a dozen, then we split them i
 
 This file handles the translation from CLI-specific types (like `String` or `Vec<String>`) to domain types (like `SPath` or custom enums).
 
+Use `simple-fs` to convert CLI path arguments to `SPath`, resolve them when needed, and check files or directories before passing paths to handlers.
+
 - Implement a public `exec_command` function with the signature: 
   `pub fn exec_command(command: TopicCommand) -> Result<()>`
 - Use private helper functions for each subcommand's logic.

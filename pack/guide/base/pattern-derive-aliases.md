@@ -96,13 +96,16 @@ derive_alias! {
 		derive_more::Into,
 		derive_more::Display,
 		derive_more::Deref,
+		serde::Serialize,
+		serde::Deserialize,
+		// -- when sqlite
 		modql::SqliteFromValue,
-		modql::SqliteToValue
+		modql::SqliteToValue,
 	)];
 }
 ```
 
-In this example, this is an alias for a simple tuple struct that wraps a primitive type. Adapt the list based on what the user wants. 
+This example shows a model-scoped `ScalarStruct!` alias for the `Id(Uuid)` and `EpochUs(i64)` wrappers in the [schema guide](../domain/data/data-general.md). The Serde derives support JSON round trips for both wrappers. Enable the `serde` feature on `uuid` and the `uuid` feature on `rusqlite` for this SQLite example. Omit the SQLite derives when the model does not use SQLite.
 
 Note that we can use the `crate::Cmp!` that was defined, and even in the same `derive_alias!` we can use aliases defined earlier in the block. 
 
@@ -118,9 +121,13 @@ For example:
 use macro_rules_attribute as mra; 
 use crate::model::ScalarStruct;
 use crate::Cmp;
+use uuid::Uuid;
 
 #[mra::derive(Debug, ScalarStruct!)]
-pub struct Id(i64);
+pub struct Id(Uuid);
+
+#[mra::derive(Debug, ScalarStruct!)]
+pub struct EpochUs(i64);
 
 #[mra::derive(Cmp!)]
 pub struct OtherType(i32);

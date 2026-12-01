@@ -237,6 +237,8 @@ See `src/ipc/socket/request_handler.rs` and `src/app/server.rs`.
 
 ## Connection Lifecycle
 
+Use `simple-fs` to construct the filesystem path for the socket and inspect any existing entry before cleanup. Pass the resulting path to Tokio for binding and connecting.
+
 The service unlinks an existing socket path before binding, preventing a stale path from blocking startup.
 
 ```mermaid

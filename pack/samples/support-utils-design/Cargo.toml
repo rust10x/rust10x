@@ -1,0 +1,18 @@
+[package]
+name = "support-utils-design"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+# unused = { level = "allow", priority = -1 } # For exploratory dev.
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
+[dependencies]
+# -- Time
+time = { version = "0.3", features = ["formatting", "local-offset"] }
+# time-tz = {version = "2.0.0", features = ["system"]}

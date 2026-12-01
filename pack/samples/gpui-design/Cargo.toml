@@ -1,0 +1,32 @@
+[package]
+name = "gpui-design"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+# unused = { level = "allow", priority = -1 } # For exploratory dev.
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[dependencies]
+# -- UI
+gpui-pre = "=0.3.14"
+gpui-pre-platform = { version = "=0.3.14", features = ["font-kit"] }
+gpui-component = "=0.11.0"
+palette = "0.7.7"
+# -- Others
+derive_more = { version = "2", features = ["from", "display"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui-pre-apple = { version = "=0.3.14", features = ["runtime_shaders"] }

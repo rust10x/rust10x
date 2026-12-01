@@ -94,6 +94,7 @@ mod tests {
     - Just use `test_support_text_...`.
 
 - When you need to create temp data files, for each function, use paths like `tests-data/.tmp/test_function_name/`, where `test_function_name` is the full unit test function name. This way, all tests have their own directory.
+- Use `simple-fs` to construct and inspect test fixture and output paths.
 - IMPORTANT: For cleanup, comment out the `..remove..` code so the user has to enable it manually. This ensures we do not remove files automatically.
 
 

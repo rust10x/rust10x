@@ -104,9 +104,11 @@ The inline-test and `Tests` region patterns above apply to ordinary source files
 
 ## Module Files
 
-Use a `Modules` region in `main.rs`, `lib.rs`, and every `mod.rs`, after any module-level documentation. Put module declarations and intentional reexports inside that region. Do not use a `Modules` region in ordinary source files.
+Only `mod.rs`, `lib.rs`, and `main.rs` may contain a `Modules` code region. Use the `// region:    --- Modules` marker after any module-level documentation, and put module declarations and intentional reexports inside the region. Do not add this region to any other Rust source file, even if it declares a module.
 
-Keep `lib.rs` and `mod.rs` limited to module-level documentation and the `Modules` region containing module declarations and imports/reexports that wire the module API. Put types, functions, inherent implementations, trait implementations, and other implementation details in dedicated submodules. Use appropriate domain names, or `_impl` and `_types` submodules when those names fit. Flattening the public API through intentional reexports is acceptable.
+Keep `lib.rs` and `mod.rs` limited to module-level documentation and the `Modules` region containing module declarations and imports/reexports that wire the module API. Put types, functions, inherent implementations, trait implementations, and other implementation details in dedicated submodules. Use appropriate domain names, or `_impl` and `_types` submodules when those names fit.
+
+When callers do not need the internal module tree, keep child modules private and explicitly reexport the items callers need from the parent module. This lets callers use a path such as `win::pos_win` without depending on the `bounds` implementation module. Expose a child module only when its namespace is intentionally part of the API.
 
 ```rust
 //! Module-level documentation.
@@ -122,6 +124,12 @@ pub use event_base::*;
 ```
 
 Keep `main.rs` minimal. Put its `Modules` region first, followed by the `use` declarations needed by `main`, then a small `main` function that delegates the heavy lifting to a submodule. Keep application logic and implementation details out of `main.rs`.
+
+### Visibility in binary crates
+
+Keep items private when no other module needs them. In a binary crate rooted at `main.rs`, plain `pub` is fine for items shared across modules. There is no need to mark each shared item `pub(crate)` because other crates cannot import the binary's modules as a library API.
+
+Apply this rule to the binary target, not the whole package. If the package also has a `lib.rs`, use `pub(crate)` for library items that need crate-wide visibility but must stay out of the library's public API.
 
 Neither `main.rs`, `lib.rs`, nor any `mod.rs` may contain inline tests. Use the external test-file pattern described in the Tests section, with only the conditional test-module declaration inside the `Modules` region.
 
@@ -153,7 +161,7 @@ Declare a support module privately:
 mod support;
 ```
 
-Items inside the support module can use `pub` or a narrower visibility where needed. Because the module itself is private, its public items remain limited by the visibility of the module path.
+In a binary crate, use `pub` for support items that other modules need and leave the rest private. In a library, choose visibility based on the intended API. A private module hides its path from external callers, but a public reexport can expose an item through another path.
 
 Place a support module at the crate root only when it is needed across the crate. Otherwise, place it at the narrowest module level shared by its consumers.
 

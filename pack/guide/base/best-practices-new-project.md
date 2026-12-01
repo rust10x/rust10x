@@ -9,6 +9,8 @@ Use this file when starting new Rust projects (binary or library) or experimenta
 
 - When users start a new project without specifying "xp" or "library," assume it is a binary project.
 
+- Start with the smallest project structure that meets the request. For a simple binary, keep the requested behavior in `src/main.rs`. Add modules, abstractions, or dependencies only when needed for that behavior or explicitly requested.
+
 - And `xp` project is for eperimental project typically used to learn a pattern or library (See below)
 
 - Follow the cargo-best-practices.md when creating and managing the `Cargo.toml`

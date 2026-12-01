@@ -4,9 +4,17 @@ Use this guide when adding the `gpui-component` crate to a GPUI application. For
 
 ## Keep GPUI dependencies compatible
 
-The prototype uses `gpui-component = "0.11.0"` with exact `=0.3.14` pins for `gpui-pre`, `gpui-pre-platform`, and the macOS-only `gpui-pre-apple`. It enables `font-kit` on the platform crate and `runtime_shaders` on the Apple crate.
+```toml
+[dependencies]
+gpui-pre = "=0.3.14"
+gpui-pre-platform = { version = "=0.3.14", features = ["font-kit"] }
+gpui-component = "=0.11.0"
 
-Treat these versions as a known baseline, not permanent requirements. When upgrading, update the direct GPUI pins together and use `cargo tree -d` to check that `gpui-component` and your app resolve to the same `gpui-pre` version. Otherwise, GPUI types passed between the app and the component crate can be incompatible. See [GPUI dependency compatibility](gpui-overall.md#pin-the-gpui-pre-release-crates-together) for the manifest example.
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui-pre-apple = { version = "=0.3.14", features = ["runtime_shaders"] }
+```
+
+These versions may change over time. Upgrade the direct `gpui-pre` crates together. Run `cargo tree -d` to check that the app and `gpui-component` resolve the same `gpui-pre` version so their GPUI types are compatible.
 
 ## Initialize components before opening windows
 
@@ -33,7 +41,30 @@ fn configure_components(app: &mut gpui::App) {
 }
 ```
 
-Call `configure_components(app)` once from `run_app`, before opening the window, in place of a separate `gpui_component::init(app)` call. For a plain GPUI window without `gpui_component::Root`, set the rem base with `window.set_rem_size(px(REM_BASE_SIZE))` in the window-opening callback instead.
+Call `configure_components(app)` once from `run_app`, before opening the window, in place of a separate `gpui_component::init(app)` call. For a plain GPUI window without `gpui_component::Root`, set the rem base with `win.set_rem_size(px(REM_BASE_SIZE))` in the window-opening callback instead.
+
+## Update the rem size at runtime
+
+If the app offers zoom shortcuts, initialize `ThemeState` from `REM_BASE_SIZE` and use its value for the initial `Theme::global_mut(app).font_size`. Install the state as a GPUI global before binding the actions. This gives startup and the shortcuts one source of truth for the current rem size.
+
+In `src/action/zoom.rs`, bind `ZoomIn` to `cmd-+` and `ZoomOut` to `cmd--`. The prototype also binds `cmd-=` and `cmd-shift-=` to `ZoomIn` for keyboards that share the plus and equals key. Each handler delegates to the same helper, passing either `ThemeState::zoom_in` or `ThemeState::zoom_out`.
+
+Excerpt from `src/action/zoom.rs`:
+
+```rust
+fn apply_zoom(
+	app: &mut App,
+	update: impl FnOnce(&mut ThemeState),
+) {
+	let theme_state = app.global_mut::<ThemeState>();
+	update(theme_state);
+	let rem_size = px(theme_state.rem_size());
+	Theme::global_mut(app).font_size = rem_size;
+	app.refresh_windows();
+}
+```
+
+Update the theme font size rather than setting a separate rem size on each component window. Refreshing the windows lets the component root apply the new scale without reopening them. Use rem-based sizes for layout that should scale, and pixel values for measurements that should stay fixed. Verify zooming in and out with and without a focused input, and check that zooming out stops at the minimum.
 
 ## Wrap the application view only when using gpui-component
 
@@ -42,9 +73,9 @@ In plain GPUI, return the `RootView` entity directly from the `open_window` call
 Window-opening callback in `src/app.rs`:
 
 ```rust
-app.open_window(options, |window, app| {
-	let view = app.new(|cx| RootView::new(window, cx));
-	app.new(|cx| gpui_component::Root::new(view, window, cx))
+app.open_window(options, |win, app| {
+	let view = app.new(|cx| RootView::new(win, cx));
+	app.new(|cx| gpui_component::Root::new(view, win, cx))
 })
 ```
 
