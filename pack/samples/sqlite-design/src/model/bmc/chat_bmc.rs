@@ -1,34 +1,50 @@
-use super::base::{self, Bmc, EntityType};
+//! BMC for the Chat object.
+
+use super::base::{self, EntityType};
+use super::support::{self, DbBmc};
 use crate::model::{Chat, ChatForCreate, ChatForUpdate, Id, ModelManager, Result};
+use modql::field::HasSqliteFields;
 
 pub struct ChatBmc;
 
 /// Chat operations
 impl ChatBmc {
 	pub async fn create(mm: &ModelManager, input: ChatForCreate) -> Result<Id> {
-		base::create::<Self>(input, async |input, id, now| {
-			mm.store().insert_chat(input, id, now).await
-		})
-		.await
+		Self::insert_chat(mm, input).await
 	}
 
 	pub async fn get(mm: &ModelManager, id: Id) -> Result<Chat> {
-		base::get::<Self>(id, async |id| mm.store().fetch_chat(id).await).await
+		Self::fetch_chat(mm, id).await
 	}
 
 	pub async fn update(mm: &ModelManager, id: Id, input: ChatForUpdate) -> Result<usize> {
-		base::update::<Self>(id, input, async |id, input, mtime| {
-			mm.store().update_chat(id, input, mtime).await
-		})
-		.await
+		Self::update_chat(mm, id, input).await
 	}
 }
 
 /// Chat metadata for shared BMC operations
-impl Bmc for ChatBmc {
+impl DbBmc for ChatBmc {
 	type Entity = Chat;
-	type ForCreate = ChatForCreate;
-	type ForUpdate = ChatForUpdate;
 
+	const TABLE: &'static str = "chat";
 	const ENTITY_TYPE: EntityType = EntityType::Chat;
 }
+
+// region:    --- Support
+
+/// Chat queries and writes
+impl ChatBmc {
+	async fn insert_chat(mm: &ModelManager, input: ChatForCreate) -> Result<Id> {
+		support::create::<Self>(mm, input.sqlite_not_none_fields()).await
+	}
+
+	async fn fetch_chat(mm: &ModelManager, id: Id) -> Result<Chat> {
+		base::get::<Self>(mm, id).await
+	}
+
+	async fn update_chat(mm: &ModelManager, id: Id, input: ChatForUpdate) -> Result<usize> {
+		support::update::<Self>(mm, id, input.sqlite_not_none_fields()).await
+	}
+}
+
+// endregion: --- Support

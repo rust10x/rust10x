@@ -36,6 +36,77 @@ async fn test_model_chat_bmc_update_preserves_creation_fields() -> Result<()> {
 }
 
 #[tokio::test]
+async fn test_model_chat_bmc_update_description_only() -> Result<()> {
+	// -- Setup & Fixtures
+	let mm = ModelManager::new(None).await?;
+	let id = ChatBmc::create(
+		&mm,
+		ChatForCreate {
+			title: "Original title".into(),
+			description: Some("Original description".into()),
+		},
+	)
+	.await?;
+	let old_mtime = EpochUs::from(0);
+	mm.db()
+		.exec("UPDATE chat SET mtime = ?1 WHERE id = ?2", (old_mtime, id))
+		.await?;
+	let before = ChatBmc::get(&mm, id).await?;
+
+	// -- Exec
+	let count = ChatBmc::update(
+		&mm,
+		id,
+		ChatForUpdate {
+			description: Some("New description".into()),
+			..Default::default()
+		},
+	)
+	.await?;
+	let after = ChatBmc::get(&mm, id).await?;
+
+	// -- Check
+	assert_eq!(before.description.as_deref(), Some("Original description"));
+	assert_eq!(count, 1);
+	assert_eq!(after.description.as_deref(), Some("New description"));
+	assert_eq!(after.title, before.title);
+	assert_eq!(after.ctime, before.ctime);
+	assert_ne!(after.mtime, old_mtime);
+
+	Ok(())
+}
+
+#[tokio::test]
+async fn test_model_chat_bmc_update_multiple_fields() -> Result<()> {
+	// -- Setup & Fixtures
+	let mm = ModelManager::new(None).await?;
+	let id = create_chat(&mm, "Original").await?;
+	let other_id = create_chat(&mm, "Unchanged").await?;
+
+	// -- Exec
+	let count = ChatBmc::update(
+		&mm,
+		id,
+		ChatForUpdate {
+			title: Some("Renamed".into()),
+			description: Some("New description".into()),
+		},
+	)
+	.await?;
+	let chat = ChatBmc::get(&mm, id).await?;
+	let other = ChatBmc::get(&mm, other_id).await?;
+
+	// -- Check
+	assert_eq!(count, 1);
+	assert_eq!(chat.title, "Renamed");
+	assert_eq!(chat.description.as_deref(), Some("New description"));
+	assert_eq!(other.title, "Unchanged");
+	assert_eq!(other.description, None);
+
+	Ok(())
+}
+
+#[tokio::test]
 async fn test_model_message_bmc_update_preserves_chat_and_author() -> Result<()> {
 	// -- Setup & Fixtures
 	let mm = ModelManager::new(None).await?;
@@ -141,15 +212,11 @@ async fn test_model_message_bmc_list_for_chat_order_and_limit() -> Result<()> {
 		(later, chat_id, EpochUs::from(101)),
 		(first, chat_id, same_time),
 	] {
-		mm.store()
-			.insert_message(
-				MessageForCreate {
-					chat_id: parent,
-					author: Author::User,
-					content: "Fixture".into(),
-				},
-				id,
-				ctime,
+		mm.db()
+			.exec(
+				"INSERT INTO message (id, chat_id, ctime, mtime, author, content)
+				 VALUES (?1, ?2, ?3, ?3, ?4, ?5)",
+				(id, parent, ctime, Author::User, "Fixture"),
 			)
 			.await?;
 	}

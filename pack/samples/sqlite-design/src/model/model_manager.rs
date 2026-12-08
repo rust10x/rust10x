@@ -20,7 +20,7 @@ impl ModelManager {
 
 /// Accessors
 impl ModelManager {
-	pub(in crate::model) fn store(&self) -> &Db {
+	pub(in crate::model) fn db(&self) -> &Db {
 		&self.db
 	}
 }

@@ -1,6 +1,4 @@
-use crate::model::{
-	Chat, ChatForCreate, ChatForUpdate, EpochUs, Id, Message, MessageForCreate, MessageForUpdate, Result,
-};
+use crate::model::Result;
 use modql::SqliteFromRow;
 use rusqlite::{Connection, OptionalExtension, Params, TransactionBehavior};
 use simple_fs::SPath;
@@ -34,83 +32,6 @@ impl Db {
 			tx.execute_batch(schema)?;
 			tx.commit()
 		})
-		.await
-	}
-}
-
-/// Chat queries and writes
-impl Db {
-	pub(in crate::model) async fn insert_chat(&self, input: ChatForCreate, id: Id, now: EpochUs) -> Result<()> {
-		self.exec(
-			"INSERT INTO chat (id, ctime, mtime, title, description) VALUES (?1, ?2, ?2, ?3, ?4)",
-			(id, now, input.title, input.description),
-		)
-		.await?;
-		Ok(())
-	}
-
-	pub(in crate::model) async fn fetch_chat(&self, id: Id) -> Result<Option<Chat>> {
-		self.fetch_first(
-			"SELECT id, ctime, mtime, title, description FROM chat WHERE id = ?1",
-			[id],
-		)
-		.await
-	}
-
-	pub(in crate::model) async fn update_chat(&self, id: Id, input: ChatForUpdate, mtime: EpochUs) -> Result<usize> {
-		let Some(title) = input.title else {
-			return Ok(0);
-		};
-		self.exec(
-			"UPDATE chat SET title = ?1, mtime = ?2 WHERE id = ?3",
-			(title, mtime, id),
-		)
-		.await
-	}
-}
-
-/// Message queries and writes
-impl Db {
-	pub(in crate::model) async fn insert_message(&self, input: MessageForCreate, id: Id, now: EpochUs) -> Result<()> {
-		self.exec(
-			"INSERT INTO message (id, chat_id, ctime, mtime, author, content)
-			 VALUES (?1, ?2, ?3, ?3, ?4, ?5)",
-			(id, input.chat_id, now, input.author, input.content),
-		)
-		.await?;
-		Ok(())
-	}
-
-	pub(in crate::model) async fn fetch_message(&self, id: Id) -> Result<Option<Message>> {
-		self.fetch_first(
-			"SELECT id, chat_id, ctime, mtime, author, content FROM message WHERE id = ?1",
-			[id],
-		)
-		.await
-	}
-
-	pub(in crate::model) async fn update_message(
-		&self,
-		id: Id,
-		input: MessageForUpdate,
-		mtime: EpochUs,
-	) -> Result<usize> {
-		let Some(content) = input.content else {
-			return Ok(0);
-		};
-		self.exec(
-			"UPDATE message SET content = ?1, mtime = ?2 WHERE id = ?3",
-			(content, mtime, id),
-		)
-		.await
-	}
-
-	pub(in crate::model) async fn list_messages_for_chat(&self, chat_id: Id, limit: u32) -> Result<Vec<Message>> {
-		self.fetch_all(
-			"SELECT id, chat_id, ctime, mtime, author, content
-			 FROM message WHERE chat_id = ?1 ORDER BY ctime ASC, id ASC LIMIT ?2",
-			(chat_id, limit),
-		)
 		.await
 	}
 }

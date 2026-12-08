@@ -22,7 +22,7 @@ For a SQLite-only model, derive `SqliteFromValue` and `SqliteToValue` on an enum
 
 Treat the derived enum text as part of the schema. Choose variant names that match the stored labels and verify both encoding and decoding against those labels. In `sqlite-design`, the variant names preserve the existing lowercase `user` and `ai` values, while `Author::User` and `Author::Ai` are caller-facing constants. Display and Serde naming are separate concerns.
 
-Use optional properties for partial updates. With dynamic writes, `HasSqliteFields::sqlite_not_none_fields()` omits `None` values. With fixed SQL, branch on the option before executing the statement. Skip empty updates so they do not touch `mtime`. On create, distinguish omission, which can let a database default apply, from binding SQL `NULL`, as the sample does for an omitted chat description.
+Use optional properties for partial updates. In `sqlite-design`, the BMC passes `HasSqliteFields::sqlite_not_none_fields()` to shared CRUD helpers. Omitted update fields stay unchanged, and the helper checks for an empty patch before generating `mtime`. On create, an omitted column uses its database default if one exists. The sample omits a missing chat description, which becomes `NULL` because the column is nullable and has no explicit default. To clear an existing description, represent that intent explicitly and bind SQL `NULL`; the sample's patch type does not support clearing it.
 
 ## Storage
 
@@ -51,7 +51,7 @@ The index supports listing messages by `chat_id` in `ctime, id` order.
 
 ## Store Setup
 
-- Keep the connection, schema setup, and SQL execution helpers in `model/store/`. Expose typed store operations to BMCs, not raw connections. See [Model Manager](data-model-manager.md) for ownership and initialization.
+- Keep connections, schema setup, and SQL execution helpers in `model/store/`. In `sqlite-design`, BMCs use `mm.db()` to call generic `exec`, `fetch_first`, and `fetch_all` methods without accessing raw connections. BMCs own specialized queries and provide the table and field metadata for shared CRUD. See [Model Manager](data-model-manager.md) for ownership and initialization.
 
 - For a shared in-memory store, open one `Connection::open_in_memory()`, initialize it, and share it via `Arc<Mutex<Connection>>`. Independent in-memory connections do not share their data, and the mutex serializes access. Persistent stores do not require this single-connection pattern.
 
@@ -83,9 +83,9 @@ fn open_in_memory() -> Result<Arc<Mutex<Connection>>> {
 
 - Use `query_row` with `OptionalExtension::optional()` for optional single-row or scalar results. Only the no-row case becomes `None`; SQL and decoding errors still propagate. For an ordered first-row lookup, use `ORDER BY ... LIMIT 1` rather than fetching the full result set.
 
-- Select explicit columns for typed reads and use `SqliteFromRow` to decode them. For lists, collect the mapped rows into a `Result<Vec<_>>` so a bad row fails the query instead of being silently dropped.
+- Select explicit columns for typed reads and use `SqliteFromRow` to decode them. For shared lookups, the BMC can generate the column list with `HasSqliteFields::sqlite_columns_for_select()`. For lists, collect the mapped rows into a `Result<Vec<_>>` so a bad row fails the query instead of being silently dropped.
 
-- Bind every value, including IDs, filter values, limits, and offsets. Build identifiers and sort expressions only from trusted, static metadata. When using `Fields` to build writes, derive columns, placeholders, and bound values from the same field set. Omitting a field lets an insert use its default or an update leave it untouched; bind SQL `NULL` explicitly to clear it.
+- Bind every value, including IDs, filter values, limits, and offsets. Build identifiers and sort expressions only from trusted, static metadata. When using `Fields` to build writes, derive columns, placeholders, and bound values from the same field set. The sample converts the field values into owned SQLite parameters before passing them to `Db`, so the blocking task does not borrow from the input.
 
 - Use a single-row `RETURNING` helper only when the statement can affect at most one row. Reading one returned row does not limit the write to one row.
 
@@ -120,7 +120,7 @@ fn list_messages_for_chat(conn: &Connection, chat_id: Id, limit: u32) -> Result<
 
 ## Transactions and Async Execution
 
-Keep BMC queries and commands async even though `rusqlite` is synchronous. Expose async typed operations from the store to the BMC, and keep the synchronous SQLite calls inside the store's blocking task or dedicated database thread. See [Backend Model Controllers](data-model-bmcs.md) for the public API convention.
+Keep BMC queries and commands async even though `rusqlite` is synchronous. Let BMCs await the store's generic database operations, and keep synchronous SQLite calls and connection locking inside the store's blocking task or dedicated database thread. See [Backend Model Controllers](data-model-bmcs.md) for the public API convention.
 
 This boundary matters when the store later adopts an async pool: connection checkout can wait for an available connection without changing the BMC API. An async checkout does not make `rusqlite` queries nonblocking. If the pool still supplies `rusqlite` connections, run SQL and transaction work off async executor threads.
 

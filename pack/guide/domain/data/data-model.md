@@ -22,13 +22,13 @@ model/
     ...
 ```
 
-- `store/` owns connections, queries, and transactions. Declare it with `mod store;` in `model/mod.rs`. Restrict its entry points to `model` and its descendants. Never reexport the store or expose its handles publicly.
+- `store/` owns connections, schema setup, SQL execution, and transactions. Declare it with `mod store;` in `model/mod.rs`. Restrict its entry points to `model` and its descendants. Never reexport the store or expose its handles publicly.
 
 - `common` defines shared types (`Id`, `EpochUs`).
 
 - `entities/` groups types by entity. In `run.rs`: `Run`, `RunForCreate`, `RunForUpdate`, and optionally `RunShort` for lists that need only a few fields.
 
-- `bmc/` contains shared backend model controller code and entity-specific controllers. Put shared traits and helpers in `base.rs`, and `RunBmc` in `run_bmc.rs`.
+- `bmc/` contains shared backend model controller code and entity-specific controllers. Put shared model rules such as missing-row errors and list limits in `base.rs`, and `RunBmc` in `run_bmc.rs`. When controllers share SQL builders and field preparation, group those helpers in a private `bmc/support/` module.
 
 - Reexport public types and controllers from `model`, e.g. `model::{Id, EpochUs, Run, RunBmc}`.
 
@@ -42,7 +42,7 @@ model/
 
 ## Backend Model Controller
 
-Expose entity operations through the BMC. Accept entity-specific inputs such as `RunForCreate` and `RunForUpdate`. Return model types or IDs. Leave SQL execution and transaction mechanics to `model/store/`.
+Expose entity operations through the BMC. Accept entity-specific inputs such as `RunForCreate` and `RunForUpdate`. Return model types or IDs. Keep entity-specific queries and table mappings in the BMC layer, and leave SQL execution and transaction mechanics to `model/store/`. In `sqlite-design`, `ModelManager::db()` gives model code access to a private database handle that does not know about concrete entities. See [Backend Model Controllers](data-model-bmcs.md) for the shared CRUD pattern.
 
 Make public BMC queries and commands `async fn`, even when the underlying database driver is synchronous. An async connection pool may need to await a connection when all connections are in use, and an async driver may also need to await query execution. The store can adopt either later without changing BMC signatures or requiring existing callers to add `.await`. Until then, the store is responsible for moving blocking database work off async executor threads.
 
