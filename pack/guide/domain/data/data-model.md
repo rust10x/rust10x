@@ -22,35 +22,35 @@ model/
     ...
 ```
 
-- `store/` owns connections, schema setup, SQL execution, and transactions. Declare it with `mod store;` in `model/mod.rs`. Restrict its entry points to `model` and its descendants. Never reexport the store or expose its handles publicly.
+- `store/` owns connections, schema setup, SQL execution, and transactions. Declare `mod store;` and restrict access to `model`. Do not reexport the store or expose its handles.
 
 - `common` defines shared types (`Id`, `EpochUs`).
 
-- `entities/` groups types by entity. In `run.rs`: `Run`, `RunForCreate`, `RunForUpdate`, and optionally `RunShort` for lists that need only a few fields.
+- `entities/` groups types by entity: `Run`, `RunForCreate`, `RunForUpdate`, and optionally a projection such as `RunShort`.
 
-- `bmc/` contains shared backend model controller code and entity-specific controllers. Put shared model rules such as missing-row errors and list limits in `base.rs`, and `RunBmc` in `run_bmc.rs`. When controllers share SQL builders and field preparation, group those helpers in a private `bmc/support/` module.
+- `bmc/` holds entity controllers (e.g., `RunBmc` in `run_bmc.rs`), shared rules in `base.rs` (e.g., missing rows and list limits), and private SQL builders and field preparation in `support/`.
 
 - Reexport public types and controllers from `model`, e.g. `model::{Id, EpochUs, Run, RunBmc}`.
 
 ## Optional Crate Split
 
-- Keep `model/entities/` and `model/bmc/` in the same crate by default. These are responsibility boundaries, not crate boundaries. Keep entity types independent of controllers and the store.
+- Keep entities and BMCs in one crate by default. Entity types do not depend on controllers or the store.
 
-- If other crates need the model types without depending on the backend, move `model/entities/` and shared value types such as `Id` and `EpochUs` into a core crate. Keep `model/bmc/`, `ModelManager`, and the private `model/store/` in the backend crate.
+- If other crates need model types without the backend, move entities and shared values (`Id`, `EpochUs`) into a core crate. Keep BMCs, `ModelManager`, and the private store in the backend.
 
-- The backend depends on core, not the reverse. Keep database-specific row mapping and SQL in the backend store. The backend can reexport core types alongside its controllers so backend callers can still use `model::{Run, RunBmc}`.
+- The backend depends on core, not the reverse. Keep SQL in the backend and database-specific row mapping in its store. Reexport core types alongside controllers (e.g., `model::{Run, RunBmc}`).
 
 ## Backend Model Controller
 
-Expose entity operations through the BMC. Accept entity-specific inputs such as `RunForCreate` and `RunForUpdate`. Return model types or IDs. Keep entity-specific queries and table mappings in the BMC layer, and leave SQL execution and transaction mechanics to `model/store/`. In `sqlite-design`, `ModelManager::db()` gives model code access to a private database handle that does not know about concrete entities. See [Backend Model Controllers](data-model-bmcs.md) for the shared CRUD pattern.
+BMCs take typed inputs and return model types, IDs, or affected-row counts. BMCs own entity-specific queries and table metadata; the store executes SQL and manages transactions. In `sqlite-design`, `ModelManager::db()` exposes an entity-agnostic handle within `model`. See [Backend Model Controllers](data-model-bmcs.md) for shared CRUD.
 
-Make public BMC queries and commands `async fn`, even when the underlying database driver is synchronous. An async connection pool may need to await a connection when all connections are in use, and an async driver may also need to await query execution. The store can adopt either later without changing BMC signatures or requiring existing callers to add `.await`. Until then, the store is responsible for moving blocking database work off async executor threads.
+Use `async fn` for public BMC queries and commands, even with a synchronous driver. The store can later await pool checkout or driver I/O without changing signatures or call sites. Keep blocking database work off async executor threads.
 
-Reuse shared ID and timestamp preparation across single-row and batch writes. Reuse the rules, not a single-row controller method that opens its own transaction or publishes an event. For new schemas, use one UUID v7 `id` as both the primary key and the reference target. A separate integer `id` and UUID `uid` are an existing-schema pattern, not the default.
+Share ID and timestamp preparation across single-row and batch writes. Do not reuse single-row methods that open separate transactions or publish events. For new schemas, use one UUID v7 `id` as primary key and reference target; separate integer `id` and UUID `uid` are a legacy pattern.
 
 ## `modql` for SQLite Models
 
-For a SQLite-only model, derive `modql::field::Fields` on types whose fields the store uses to build queries or bind values. For example, `ChatForCreate` requires a title and accepts an optional description:
+For SQLite-only models, derive `modql::field::Fields` on types used to build queries or bind values:
 
 ```rust
 use modql::field::Fields;
@@ -62,18 +62,18 @@ pub struct ChatForCreate {
 }
 ```
 
-- Derive `modql::SqliteFromRow` on read types such as `Chat` when the store decodes query results directly into them. A write-only input does not need this derive.
+- Derive `modql::SqliteFromRow` on directly decoded read types, not write-only inputs.
 
-- `HasSqliteFields::sqlite_not_none_fields()` omits optional fields set to `None`. Use it only when omission is intended: on insert, an omitted column uses its database default (or `NULL` if nullable and no default is set); on update, it is left unchanged. To clear a nullable column, represent that intent separately and have the store write `NULL`.
+- `HasSqliteFields::sqlite_not_none_fields()` drops `None` fields. Omission uses the database default on insert (`NULL` for nullable columns without a default) and leaves columns unchanged on update. To clear a nullable column, represent that intent explicitly and bind `NULL`.
 
-- For scalar wrappers such as `Id` and `EpochUs`, use `modql::SqliteFromValue` and `modql::SqliteToValue` when their inner types support SQLite conversion. See [Derive Aliases Best Practices](../../base/pattern-derive-aliases.md) for the `ScalarStruct!` example.
+- Derive `modql::SqliteFromValue` and `modql::SqliteToValue` on scalar wrappers if their inner types support conversion. See [`ScalarStruct!`](../../base/pattern-derive-aliases.md).
 
-If the model needs to work across database engines, keep SQLite-specific derives and row mapping on private types in `model/store/`.
+For engine-independent models, put SQLite-specific derives and row mapping on private types in `model/store/`.
 
 ## Frontend Model Controller
 
-- TODO: Define the frontend model controller structure, responsibilities, and conventions.
+- TODO: Define frontend controller structure, responsibilities, and conventions.
 
 ## Shared Types and Data Flow
 
-- TODO: Define how the backend and frontend controllers relate, including shared types, naming, and data flow.
+- TODO: Define the backend/frontend controller boundary: shared types, naming, and data flow.

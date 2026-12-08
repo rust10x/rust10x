@@ -4,29 +4,29 @@ See [Model Controller Pattern](data-model.md) for the module layout and [Schema 
 
 ## Structure
 
-- Put each entity and its related types in one file under `model/entities/`. Put the primary read type first, then `EntityForCreate`, `EntityForUpdate`, and supporting types such as domain enums and list option aliases. Add a projection such as `ChatShort` only when a caller needs a narrower read. An alias such as `ListChatOptions` can give shared list options an entity-specific API name without introducing a new type.
+- Use one file per entity under `model/entities/`. Order types: read, `EntityForCreate`, `EntityForUpdate`, then supporting types. Add projections (e.g., `ChatShort`) only for callers needing narrower reads. Use aliases (e.g., `ListChatOptions`) to name shared options without defining a new type.
 
-- Keep generated IDs, managed timestamps, and internal fields out of create and update inputs. Include a relationship ID in the create input when the caller chooses the parent; make it optional only if the relationship itself is optional. Include it in the update input only when callers may change the relationship.
+- Exclude generated IDs, managed timestamps, and internal fields from write inputs. Include caller-selected parent IDs on create, optional only for optional relationships. Include them on update only if reassignment is allowed.
 
-- Use `Option<T>` for inputs the caller may omit. For `EntityForCreate`, keep properties required only when there is no valid default and the caller must supply them. An omitted create property can use a model or database default, or become `NULL`, depending on the operation's contract.
+- Use `Option<T>` for omittable inputs. Require create fields only if callers must supply them and no valid default exists. Define whether omission uses a model default, a database default, or `NULL`.
 
-- Use `Option<T>` for `EntityForUpdate` properties, with `None` meaning "leave unchanged." Derive `Default` when it produces a valid empty patch. If a nullable property can be cleared, use an explicit three-state type to distinguish unchanged, set, and clear.
+- In update inputs, `None` means unchanged. Derive `Default` if the empty patch is valid. Use three states for clearable fields: unchanged, set, and clear.
 
-- Derive Serde traits when types cross a serialization boundary. For an engine-independent model, keep database row mapping in `model/store/`. For SQLite-only models, see [`modql` for SQLite Models](data-model.md#modql-for-sqlite-models) for when to derive `Fields` and `SqliteFromRow`.
+- Derive Serde traits at serialization boundaries. Keep row mapping in `model/store/` for engine-independent models. For SQLite-only models, see [`modql` for SQLite Models](data-model.md#modql-for-sqlite-models).
 
-- Use enums for closed sets of domain values, such as authors or execution outcomes. If a domain enum has explicit `Display` labels, treat them separately from Serde names and database values.
+- Use enums for closed sets (e.g., authors, execution outcomes). Keep `Display` labels, Serde names, and stored values independent.
 
 ## Comment Conventions
 
-- Use a `Modules` region in `mod.rs` for declarations and reexports. In entity files, put imports first, then group the entity and related types between `// region:    --- Types` and `// endregion: --- Types`.
+- Group declarations and reexports in a `Modules` region in `mod.rs`. In entity files, put imports first and related types between `// region:    --- Types` and `// endregion: --- Types`.
 
-- In read structs, use `// -- Keys`, `// -- Timestamps`, and `// -- Props` in that order, with one blank line between groups. Put the primary key and relationship IDs under `Keys`, record timestamps such as `ctime` and `mtime` under `Timestamps`, and domain fields under `Props`. A domain timestamp, such as when an execution ended, can be a property rather than a record timestamp.
+- In read structs, use `// -- Keys` for primary and relationship IDs, `// -- Timestamps` for record timestamps, and `// -- Props` for domain fields (including domain timestamps). Keep that order and leave one blank line between groups.
 
-- Use `///` doc comments to explain domain meaning, constraints, or a supporting type's role when the declaration alone does not convey it. Do not repeat what the field or type name already says.
+- Use `///` for domain meaning, constraints, or type roles not evident from the declaration.
 
 ## Example
 
-A `Chat` represents a human and AI conversation. Creating a chat requires a `title` but not a `description`. Each `Message` belongs to one chat and records its author and content. `MessageForUpdate` can optionally change the content, but cannot move the message or change its author.
+Chat creation requires a title; the description is optional. Messages belong to one chat. Message patches can change content, not the parent or author.
 
 ```rust
 // file: model/entities/mod.rs
@@ -124,8 +124,8 @@ pub enum Author {
 // endregion: --- Types
 ```
 
-Reexport the entity types from `model` so callers can use `model::{Chat, Message, Author}`. Define `message.chat_id` as a required foreign key to `chat.id`. The store maps `Author::User` and `Author::Ai` to `user` and `ai` and rejects unknown stored values. The Serde attribute defines the wire names, not the SQL mapping.
+Reexport entity types from `model` (e.g., `model::{Chat, Message, Author}`). Require `message.chat_id` to reference `chat.id`. Map authors to `user` and `ai` in the store and reject unknown values. Serde names do not define the SQL mapping.
 
-`ChatForUpdate { title: Some(title) }` replaces the title without changing the description. `ChatForUpdate::default()` leaves the entire row unchanged, including `mtime`. A required column in the read type can still be optional in an update input.
+`ChatForUpdate { title: Some(title) }` sets the title without changing the description. The default patch leaves the row and `mtime` unchanged. Required read fields can be optional on update.
 
 See [Backend Model Controllers](data-model-bmcs.md) for the controllers and store contract for these types.

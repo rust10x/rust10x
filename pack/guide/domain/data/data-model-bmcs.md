@@ -1,16 +1,14 @@
 # Backend Model Controllers
 
-A backend model controller (BMC) exposes typed operations for one entity. It applies model rules, owns entity-specific queries, and coordinates persistence. The private database layer manages connections and transactions, executes SQL, and maps rows generically. Callers use `model::{ChatBmc, MessageBmc}` without accessing the database handle.
+A backend model controller (BMC) exposes typed operations for one entity, applies model rules, and owns its queries. The private `Db` manages connections and transactions, executes SQL, and decodes rows generically. Callers use `model::{ChatBmc, MessageBmc}`, not `Db`.
 
-Expose public queries and commands as `async fn`, including those backed by a synchronous driver such as `rusqlite`. Await database operations and let the store handle blocking work. With this API in place, the store can later await connection checkout from an async pool or use an async driver without changing BMC signatures or exposing pool handles. Pure helpers that do not perform I/O, such as `list_limit`, can stay synchronous.
+Use `async fn` for public queries and commands. Await the store, which handles blocking work and can later await pool checkout or driver I/O without changing BMC signatures or exposing pool handles. Pure helpers such as `list_limit` stay synchronous.
 
-These examples follow `pack/samples/sqlite-design`, where `ModelManager::db()` gives model code access to an entity-agnostic database handle. See [Data Model Entities](data-model-entities.md) for the read and write types.
+Examples follow `pack/samples/sqlite-design`. See [Data Model Entities](data-model-entities.md) for input and output types.
 
 ## Module Wiring
 
-Declare `mod bmc;` in `model/mod.rs`. Put each controller in its own file under `bmc/`. Reexport the controllers from `bmc/mod.rs` and then from `model/mod.rs`. Keep `base` and `support` private.
-
-Use `model/bmc/` when placing the example files below. Their existing file-label comments still show `model/bmcs/`.
+Declare `mod bmc;` in `model/mod.rs`. Use one file per controller in `model/bmc/` (the example labels say `model/bmcs/`). Reexport controllers through `bmc/mod.rs` and `model/mod.rs`; keep `base` and `support` private.
 
 ```rust
 // file: model/bmcs/mod.rs
@@ -30,17 +28,17 @@ pub use message_bmc::MessageBmc;
 
 ## Shared Rules and CRUD
 
-`base.rs` turns a missing row into an entity-specific error and centralizes list limits. The default is 100, the cap is 1,000, and an explicit zero is preserved. Query and decode errors propagate unchanged.
+`base.rs` reports entity-specific missing-row errors and propagates query and decode errors. List limits default to 100, cap at 1,000, and preserve zero.
 
 The private `support/` module handles shared SQLite CRUD:
 
-- `db_bmc.rs` maps each controller to its read type, static table name, and entity kind. The read type provides select columns via `HasSqliteFields` and decodes rows via `SqliteFromRow`.
+- `db_bmc.rs` defines controller metadata: read type, static table name, and entity kind. The read type supplies columns via `HasSqliteFields` and decoding via `SqliteFromRow`.
 
-- `crud_fns.rs` builds inserts and updates from the field set supplied by the controller. It uses the same fields for SQL generation and parameter order, and converts values to owned SQLite parameters for the blocking task. It builds primary-key lookups from the read type's explicit column list.
+- `crud_fns.rs` builds writes and bind order from the same field set. It owns parameters for blocking execution and builds primary-key reads from explicit columns.
 
-- `prep_fields.rs` generates a UUID v7 `id` and uses one timestamp for both `ctime` and `mtime` on insert. On update, it adds only `mtime`, after the CRUD helper has confirmed the patch is not empty.
+- `prep_fields.rs` adds UUID v7 `id` and equal `ctime` and `mtime` on insert. On update, it adds only `mtime` after the empty-patch check.
 
-Use only static table names and columns derived from model types. Bind IDs and other values rather than interpolating them into SQL.
+Use static table names and type-derived columns. Bind all values.
 
 ```rust
 // file: model/bmcs/base.rs
@@ -61,9 +59,6 @@ pub(super) enum EntityType {
 
 // endregion: --- Types
 
-const DEFAULT_LIST_LIMIT: u32 = 100;
-const MAX_LIST_LIMIT: u32 = 1_000;
-
 pub(super) async fn get<B: DbBmc>(mm: &ModelManager, id: Id) -> Result<B::Entity> {
 	support::get::<B>(mm, id).await?.ok_or_else(|| not_found(B::ENTITY_TYPE, id))
 }
@@ -79,7 +74,7 @@ fn not_found(entity_type: EntityType, id: Id) -> Error {
 
 ## Entity Controllers
 
-Keep entity-specific operations on the controller. Public CRUD methods take typed inputs, and controller helpers extract `sqlite_not_none_fields()` before delegating to shared writes. Specialized operations such as `MessageBmc::list_for_chat` build their own queries and take a typed parent ID, not a raw filter or SQL fragment. The excerpts show how the controllers call shared CRUD and the database handle.
+Controller write helpers pass `sqlite_not_none_fields()` from typed inputs to shared CRUD. Specialized operations own their queries and accept typed filters, such as a parent `Id`, not raw SQL fragments.
 
 ```rust
 // file: model/bmcs/chat_bmc.rs
@@ -150,16 +145,20 @@ impl MessageBmc {
 
 ## Database Handle and Write Semantics
 
-Keep `Db` visible only within `model`. The sample exposes generic async `exec` for writes and affected-row counts, `fetch_first<T>` for optional reads, and `fetch_all<T>` for lists. `Db` handles SQLite execution and row decoding without methods such as `insert_chat` or `fetch_message`.
+Keep `mm.db()` and `Db` inside `model`. Expose generic async `exec` (affected-row count), `fetch_first<T>` (optional row), and `fetch_all<T>` (list), not entity-specific methods.
 
-On create, omitted columns use their defaults or, if nullable with no explicit default, become `NULL`. On update, `None` means unchanged. For example, a patch with only `Some(description)` updates that column and `mtime` without changing `title` or `ctime`. A patch with both properties updates both in one statement. Clearing a nullable column requires an explicit state and a bound SQL `NULL`; `ChatForUpdate` does not represent that state.
+On create, omission uses the column default (`NULL` if nullable with no default). On update, only supplied fields and `mtime` change, in one statement; `ctime` stays fixed. Clearing requires explicit intent and a bound `NULL`; `ChatForUpdate` cannot clear a description.
 
-Bind all values, including the limit. Consider an index on `message(chat_id, ctime, id)` for the scoped list. `id` breaks timestamp ties; this order does not promise a strict per-chat sequence. Add a cursor API if callers need to read past the limit, and use a store aggregate rather than a bounded list for totals.
+Bind the limit. Consider `message(chat_id, ctime, id)` for the scoped list. `id` breaks timestamp ties, not establishes a per-chat sequence. Use cursors to page past the limit and aggregates for totals.
 
 ## Atomic Writes and Change Events
 
-- Use one store transaction for writes that must succeed together, such as allocating a per-chat sequence and inserting the associated message, or inserting a batch. For create-if-absent, enforce the invariant with a database constraint and conflict handling rather than a read followed by an insert.
-- Return write failures unchanged unless the BMC can add useful domain context. A zero-row update means no row was affected, not a successful change. In this example, an empty update is a no-op: it returns zero and does not change `mtime`.
-- If the application publishes change events, publish only after the write has succeeded and its transaction has committed. For a row event, include the entity kind, action, entity ID, and relevant parent IDs such as `chat_id`. Skip events for failed or zero-row writes. If the parent ID is needed for an update event, return it from the write or read it inside the same transaction.
-- For atomic batches, let one store transaction own all writes. Publish row events after commit if consumers need individual IDs. If consumers only need to refresh a parent-scoped list, one batch event identifying the affected scope is enough. Do not publish for an empty or rolled-back batch.
-- Test create and read round trips, single-field and multi-field patches, empty patches, missing rows, foreign key rejection, and chat-scoped ordering and limits. For transactions or events, test rollback and verify that failed writes do not publish changes.
+- Use one transaction for atomic writes (e.g., sequence allocation plus insert, or a batch). For create-if-absent, use a constraint and conflict handling, not read-then-insert.
+
+- Propagate write failures unless adding domain context. Zero affected rows means no change. An empty patch returns zero without touching `mtime`.
+
+- Publish events only after commit; skip failed and zero-row writes. Row events include entity kind, action, ID, and relevant parent IDs. Return required parent IDs from the write or read them in the same transaction.
+
+- For batches, emit row events if consumers need individual IDs, or one scope event if they only refresh a parent-scoped list. Skip empty and rolled-back batches.
+
+- Test create/read round trips, single-field, multi-field, and empty patches, missing rows, foreign keys, scoped ordering, and limits. Where applicable, test rollback and verify failed writes emit no events.

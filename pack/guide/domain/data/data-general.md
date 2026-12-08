@@ -1,11 +1,9 @@
 # Schema Best Practices
 
-Schema conventions for all database engines.
-
 ## Naming
 
-- Use `snake_case` for schema identifiers and singular table names (`user`, not `users`).
-- Suffix all reference columns, including foreign keys, with `_id` (`run_id` references `run.id`).
+- Use `snake_case` identifiers and singular table names (`user`, not `users`).
+- Name references, including foreign keys, with an `_id` suffix (`run_id` references `run.id`).
 
 ## Primary Keys
 
@@ -19,9 +17,8 @@ pub struct Id(Uuid);
 
 ## Timestamps
 
-- Use `ctime` (created) and `mtime` (last modified) unless those times are meaningless for the table.
-- Store integer Unix epoch microseconds. Use `EpochUs(i64)` in Rust.
-- Set both to the same value on insert. Update only `mtime` on modification.
+- Where meaningful, track creation (`ctime`) and last modification (`mtime`) as integer Unix epoch microseconds. Use `EpochUs(i64)` in Rust.
+- Set both to the same value on insert. On modification, update only `mtime`.
 
 ```rust
 #[mra::derive(Debug, ScalarStruct!)]
