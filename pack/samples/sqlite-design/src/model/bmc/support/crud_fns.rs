@@ -11,6 +11,7 @@ use rusqlite::params_from_iter;
 use rusqlite::types::{ToSql, ToSqlOutput, Value, ValueRef};
 
 pub(in crate::model::bmc) async fn create<B: DbBmc>(mm: &ModelManager, mut fields: SqliteFields) -> Result<Id> {
+	// Prepare fields before deriving the columns and placeholders so both include any fields added here.
 	let id = prep_fields_for_create(&mut fields)?;
 	let sql = format!(
 		"INSERT INTO {} ({}) VALUES ({})",
@@ -36,6 +37,7 @@ pub(in crate::model::bmc) async fn update<B: DbBmc>(
 	id: Id,
 	mut fields: SqliteFields,
 ) -> Result<usize> {
+	// Check before preparation adds `mtime`, which would turn an empty patch into a write.
 	if fields.fields().is_empty() {
 		return Ok(0);
 	}
@@ -50,6 +52,7 @@ pub(in crate::model::bmc) async fn update<B: DbBmc>(
 // region:    --- Support
 
 fn fields_to_values(fields: &SqliteFields) -> Result<Vec<Value>> {
+	// Preserve the field order for positional binds and own the values for blocking execution.
 	fields.values_as_dyn_to_sql_vec().into_iter().map(to_sqlite_value).collect()
 }
 
@@ -61,6 +64,7 @@ fn to_sqlite_value(value: &dyn ToSql) -> Result<Value> {
 			ValueRef::Integer(value) => Ok(Value::Integer(value)),
 			ValueRef::Real(value) => Ok(Value::Real(value)),
 			ValueRef::Text(value) => {
+				// Reject invalid UTF-8 rather than silently changing the text being bound.
 				let text = std::str::from_utf8(value).map_err(|err| format!("Invalid SQLite text: {err}"))?;
 				Ok(Value::Text(text.to_owned()))
 			},

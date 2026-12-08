@@ -111,6 +111,8 @@ impl<'a> From<&'a HtmlParsed> for HtmlContent<'a> {
 
 ### Code Section Marker
 
-In function bodies or types, code section markers `// -- some concise description` can be used to further split the code.
+In function bodies, group related operations into short blocks. Separate distinct tasks with blank lines.
+
+In function bodies or types, use `// -- some concise description` only when a label makes the structure clearer.
 
 - These markers do not have a closing marker and are just intended to indicate: "Below is about this."
