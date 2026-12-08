@@ -25,5 +25,5 @@ rusqlite = { version = "0.43", features = ["bundled", "uuid"] }
 modql = { version = "0.9.0", features = ["with-rusqlite"] }
 # -- Others
 derive_more = { version = "2", features = ["display", "from"] }
-simple-fs = "0.2"
+simple-fs = "0.12"
 uuid = { version = "1", features = ["v7"] }

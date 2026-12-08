@@ -1,8 +1,6 @@
 use crate::model::{EpochUs, Error, Id, Result};
 use uuid::Uuid;
 
-pub(in crate::model) const SCHEMA: &str = include_str!("schema.sql");
-
 // region:    --- Types
 
 pub(super) trait Bmc {

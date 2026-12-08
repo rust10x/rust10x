@@ -1,5 +1,5 @@
-use super::store::Db;
-use super::{Result, bmc};
+use super::Result;
+use super::store::{Db, SCHEMA};
 use simple_fs::SPath;
 
 pub struct ModelManager {
@@ -29,7 +29,7 @@ impl ModelManager {
 // region:    --- Support
 
 async fn init_db(db: Db) -> Result<Db> {
-	db.init_schema(bmc::SCHEMA).await?;
+	db.init_schema(SCHEMA).await?;
 	Ok(db)
 }
 
