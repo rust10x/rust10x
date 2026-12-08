@@ -9,7 +9,7 @@ Use this pattern when a GPUI application reads and writes data through an in-pro
   - Remains private to the backend model.
 
 - **Backend model controller (BMC)**
-  - Provides typed domain queries and commands, such as `SpaceBmc::list(&mm, ...)`.
+  - Provides typed async domain queries and commands, such as `SpaceBmc::list(&mm, ...).await`, even when the store uses a synchronous driver.
   - Takes `&ModelManager` and does not depend on GPUI.
 
 - **Model manager (`mm`)**
@@ -100,9 +100,11 @@ pub fn get_space_short(&self, id: SpaceId, cx: &App) -> Task<Result<Option<Space
 
 - `SpaceSort` starts with `Latest` as the default and `Name` as the alternative. Pagination returns `Page<T> { items: Vec<T>, has_more: bool }`. Use deterministic backend ordering with an ID tie-breaker for each sort. Return `None` from `get_space_short` only for a missing row, not for a query failure.
 
-- For a synchronous BMC using `rusqlite`, clone `mm` into `cx.background_spawn(async move { ... })` and run the blocking BMC operation there. Do not hold a connection lock across `.await`.
+- For an async BMC that does not require a separate runtime and whose future is `Send + 'static`, clone `mm` into `cx.background_spawn(async move { ... })` and await the operation there. With `rusqlite`, the store still owns the blocking boundary; the FMC does not run SQL or acquire connection locks.
 
 - For a Tokio-bound BMC, use a handle to a Tokio runtime owned by the app. Run the BMC future on that runtime and send its result back through a runtime-agnostic oneshot, such as `futures::channel::oneshot`. Return a GPUI task that awaits the reply and maps a dropped sender to an error. GPUI's executor does not provide a Tokio runtime.
+
+If the store later adopts an async connection pool or driver, the BMC methods can keep their async signatures and the state can keep awaiting the same GPUI tasks. Check the new dependency's runtime requirements. If they change, adjust where the FMC runs backend work rather than changing how state or views request data.
 
 Commands follow the same execution rules. Return the command result to the caller, but let committed backend events drive cache invalidation. Do not also emit a duplicate change event from the command's completion handler.
 

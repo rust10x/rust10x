@@ -2,6 +2,8 @@
 
 A backend model controller (BMC) exposes typed operations for one entity. It applies model rules and coordinates persistence. The private store owns SQL, connections, row mapping, and transactions. Callers use `model::{ChatBmc, MessageBmc}` without accessing the store.
 
+Expose public queries and commands as `async fn`, including those backed by a synchronous driver such as `rusqlite`. Await typed store operations and let the store handle blocking work. With this API in place, the store can later await connection checkout from an async pool or use an async driver without changing BMC signatures or exposing pool handles. Pure helpers that do not perform I/O, such as `list_limit`, can stay synchronous.
+
 This example uses the types in [Data Model Entities](data-model-entities.md). It assumes `model::Result` uses an application error that accepts `String`, `Id` implements `From<Uuid>` and `Display`, and `ModelManager::store()` gives model code access to the private store.
 
 ## Module Wiring

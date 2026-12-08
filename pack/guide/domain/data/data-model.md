@@ -44,6 +44,8 @@ model/
 
 Expose entity operations through the BMC. Accept entity-specific inputs such as `RunForCreate` and `RunForUpdate`. Return model types or IDs. Leave SQL execution and transaction mechanics to `model/store/`.
 
+Make public BMC queries and commands `async fn`, even when the underlying database driver is synchronous. An async connection pool may need to await a connection when all connections are in use, and an async driver may also need to await query execution. The store can adopt either later without changing BMC signatures or requiring existing callers to add `.await`. Until then, the store is responsible for moving blocking database work off async executor threads.
+
 Reuse shared ID and timestamp preparation across single-row and batch writes. Reuse the rules, not a single-row controller method that opens its own transaction or publishes an event. For new schemas, use one UUID v7 `id` as both the primary key and the reference target. A separate integer `id` and UUID `uid` are an existing-schema pattern, not the default.
 
 ## `modql` for SQLite Models

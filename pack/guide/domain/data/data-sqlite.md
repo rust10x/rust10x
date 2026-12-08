@@ -120,6 +120,10 @@ fn list_messages_for_chat(conn: &Connection, chat_id: Id, limit: u32) -> Result<
 
 ## Transactions and Async Execution
 
+Keep BMC queries and commands async even though `rusqlite` is synchronous. Expose async typed operations from the store to the BMC, and keep the synchronous SQLite calls inside the store's blocking task or dedicated database thread. See [Backend Model Controllers](data-model-bmcs.md) for the public API convention.
+
+This boundary matters when the store later adopts an async pool: connection checkout can wait for an available connection without changing the BMC API. An async checkout does not make `rusqlite` queries nonblocking. If the pool still supplies `rusqlite` connections, run SQL and transaction work off async executor threads.
+
 - For atomic writes, acquire the connection once and pass a transaction-scoped handle to a synchronous closure. Run all statements through that handle. Calling the outer store from inside the closure can try to reacquire the same mutex.
 
 - Commit only if the closure succeeds, and roll back on error. Return success only after commit succeeds. Publish any model change events after commit, as described in [Backend Model Controllers](data-model-bmcs.md).
