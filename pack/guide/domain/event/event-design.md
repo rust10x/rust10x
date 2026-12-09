@@ -246,4 +246,16 @@ handbook/samples/event-design/src/event_base/
 - `event_xpxc.rs` owns long-lived multi-producer and multi-consumer endpoint behavior.
 - `mod.rs` keeps implementation modules private and re-exports the public facade.
 
+The sample's endpoint modules use `#![allow(unused)]` because they demonstrate functions and types that the sample may not call yet. Keep the allowance scoped to those modules rather than applying it crate-wide.
+
+Place `#![allow(unused)]` on the first line if the module has no module doc comments. If it starts with `//!` comments, keep them first and put the attribute between the comments and the imports, with a blank line on each side:
+
+```rust
+//! ...
+
+#![allow(unused)]
+
+use ...
+```
+
 Use the sample as the implementation reference when adding operations or a new backend topology. Level 2 aliases and Level 3 domain types, including capability-specific endpoint wrappers, live in their own domain modules, not in `event_base`. Keep this guide focused on the architectural boundary and ownership model.

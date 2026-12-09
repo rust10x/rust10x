@@ -1,5 +1,7 @@
 //! Asynchronous and synchronous single-producer channel endpoint wrappers.
 
+#![allow(unused)]
+
 use crate::event_base::event_base_error::EventBaseResult;
 use crate::event_base::{DEFAULT_CAPACITY, EventBaseError, support};
 use crossfire::{AsyncRx, AsyncTx, Rx, TryRecvError, Tx, spsc};

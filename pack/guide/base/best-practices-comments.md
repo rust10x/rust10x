@@ -113,6 +113,8 @@ impl<'a> From<&'a HtmlParsed> for HtmlContent<'a> {
 
 In function bodies, group related operations into short blocks. Separate distinct tasks with blank lines.
 
+Keep statements that serve the same purpose together. For example, group input validation, the main operation, and result handling into separate blocks when each is a distinct phase. Use a `// -- ...` marker only when naming the phase helps the reader follow the function.
+
 In function bodies or types, use `// -- some concise description` only when a label makes the structure clearer.
 
 - These markers do not have a closing marker and are just intended to indicate: "Below is about this."

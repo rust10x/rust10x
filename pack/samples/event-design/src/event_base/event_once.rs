@@ -1,5 +1,7 @@
 //! Single-use event-base channel endpoints.
 
+#![allow(unused)]
+
 use crate::event_base::event_base_error::{EventBaseError, EventBaseResult};
 use crossfire::{TryRecvError, oneshot};
 

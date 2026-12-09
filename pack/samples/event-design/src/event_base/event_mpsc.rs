@@ -1,5 +1,7 @@
 //! Asynchronous multi-producer channel endpoint wrappers.
 
+#![allow(unused)]
+
 use crate::event_base::event_base_error::{EventBaseError, EventBaseResult};
 use crate::event_base::{DEFAULT_CAPACITY, support};
 use crossfire::{AsyncRx, MAsyncTx, TryRecvError, TrySendError, mpsc};
